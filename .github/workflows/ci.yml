@@ -8,12 +8,9 @@ on:
 
 permissions:
   contents: read
-  packages: write
-  security-events: write
 
 env:
-  REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
+  DOCKERHUB_NAMESPACE: ${{ vars.DOCKERHUB_NAMESPACE || 'jonesdavidj' }}
 
 jobs:
   validate:
@@ -56,7 +53,7 @@ jobs:
         run: ./scripts/test.sh
 
       - name: Dependency audit (Python)
-        if: hashFiles('requirements*.txt') != ''
+        if: hashFiles('requirements.txt') != ''
         run: |
           python -m pip install --upgrade pip
           pip install pip-audit
@@ -67,7 +64,7 @@ jobs:
         run: npm audit --audit-level=high
 
   build:
-    name: Build and Optional Push
+    name: Build and Publish
     runs-on: ubuntu-latest
     needs: validate
     steps:
@@ -77,27 +74,41 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build image (all events)
+      - name: Resolve image name
+        env:
+          REPOSITORY_NAME: ${{ github.event.repository.name }}
+        run: echo "IMAGE_NAME=docker.io/${DOCKERHUB_NAMESPACE}/${REPOSITORY_NAME,,}" >> "$GITHUB_ENV"
+
+      - name: Build image
         uses: docker/build-push-action@v6
         with:
           context: .
-          push: false
-          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          load: true
+          tags: ${{ env.IMAGE_NAME }}:${{ github.sha }}
 
-      - name: Log in to GHCR
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.GITHUB_TOKEN != ''
+      - name: Smoke-test the built image
+        run: |
+          container=$(docker run -d "${IMAGE_NAME}:${GITHUB_SHA}")
+          trap 'docker rm -f "$container" >/dev/null' EXIT
+          for attempt in {1..15}; do
+            if docker exec "$container" python -c 'from urllib.request import urlopen; urlopen("http://127.0.0.1:8080/api/health", timeout=2).close()'; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs "$container"
+          exit 1
+
+      - name: Log in to Docker Hub
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository != 'jonesdavidj/home-server-template'
         uses: docker/login-action@v3
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Push image on main (if credentials available)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+      - name: Publish the tested image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository != 'jonesdavidj/home-server-template'
+        run: |
+          docker tag "${IMAGE_NAME}:${GITHUB_SHA}" "${IMAGE_NAME}:latest"
+          docker push "${IMAGE_NAME}:${GITHUB_SHA}"
+          docker push "${IMAGE_NAME}:latest"

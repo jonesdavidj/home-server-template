@@ -1,43 +1,31 @@
-# home-server-service-template
+# Home server service template
 
-Template repository for self-hosted Docker/Portainer/GitHub workflows.
+A starter for Docker Hub, GitHub Actions and Git-backed Portainer stacks.
+The sample Python service listens on port 8080 and provides `/api/health`.
 
-## Included
+## Start a service
 
-- VS Code dev container
-- GitHub Actions CI
-- Gitleaks secret scan
-- Hadolint Dockerfile lint
-- Compose validation
-- Test execution helper
-- Dependency audit hooks
-- Docker image build + optional push on main
-- Portainer stack compose file
+1. Use **Use this template** in GitHub. Choose a lowercase repository name
+   suitable for a Docker image, such as `example`.
+2. Replace the sample code and add the service’s tests. Keep a simple health
+   endpoint and update the smoke check if you change the runtime or port.
+3. Replace `your-service` with the repository name in both Compose files and
+   `scripts/build.sh`. CI uses the GitHub repository name as the image name.
+4. Set `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` in the new repository’s
+   GitHub Actions secrets. The image namespace defaults to `jonesdavidj`.
+   Choose the Docker Hub repository’s visibility for the intended audience.
+5. Open a PR and check that CI builds the image and passes its health check.
+   After merging, verify the image was published before deploying it.
+6. Follow the [deployment guide](docs/deployment.md) for Portainer, the
+   shared Caddy proxy and Cloudflare Access.
 
-## Quick start for a new service
+## Development commands
 
-1. Click **Use this template** to create a new repo.
-2. Rename image placeholders:
-   - `ghcr.io/your-org/your-service`
-3. Replace `app/` with your service code.
-4. Update compose env defaults and ports.
-5. Add real tests (`tests/test_*.py` or `npm test`).
-6. Configure repo settings:
-   - enable Actions
-   - add any required secrets
+| Command | Purpose |
+| --- | --- |
+| `make check` | Lint the Dockerfile, scan for secrets and validate Compose |
+| `make test` | Run the service’s tests when present |
+| `make build` | Build the local image |
+| `make ci` | Run the local checks, tests and build |
 
-## First required edits after duplication
-
-- Change image names in compose files and CI.
-- Update service name and docs.
-- Replace placeholder env var defaults.
-- Decide whether to keep Python base image or switch for Node/worker runtime.
-
-## Commands
-
-- `make check` — lint + secret scan + compose validate
-- `make test` — run tests (or report none present)
-- `make build` — build Docker image
-- `make ci` — run all local CI-like tasks
-
-See `docs/architecture.md`, `docs/deployment.md`, and `docs/operations.md`.
+See [architecture](docs/architecture.md) and [operations](docs/operations.md).
