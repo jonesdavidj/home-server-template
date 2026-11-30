@@ -1,9 +1,21 @@
 services:
   app:
-    image: ${IMAGE_NAME:-ghcr.io/your-org/your-service:latest}
+    image: ${IMAGE_NAME:-docker.io/${DOCKERHUB_NAMESPACE:-jonesdavidj}/${SERVICE_NAME:-your-service}:latest}
     environment:
       APP_ENV: ${APP_ENV:-production}
-      APP_PORT: ${APP_PORT:-8080}
-    ports:
-      - "${APP_PORT:-8080}:8080"
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/api/health', timeout=2).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    networks:
+      ingress:
+        aliases:
+          - ${SERVICE_NAME:-your-service}-origin
+
+networks:
+  ingress:
+    name: ${SERVICE_NAME:-your-service}_ingress
+    external: true

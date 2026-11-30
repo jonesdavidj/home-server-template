@@ -3,7 +3,7 @@ services:
     build:
       context: ..
       dockerfile: Dockerfile
-    image: ${IMAGE_NAME:-ghcr.io/your-org/your-service:local}
+    image: ${IMAGE_NAME:-docker.io/${DOCKERHUB_NAMESPACE:-jonesdavidj}/${SERVICE_NAME:-your-service}:local}
     environment:
       APP_ENV: ${APP_ENV:-development}
       APP_PORT: ${APP_PORT:-8080}

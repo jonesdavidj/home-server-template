@@ -17,5 +17,9 @@ This template targets small self-hosted services:
 ## CI Design
 
 1. Validate: Hadolint, Gitleaks, Compose config, tests, dependency audit.
-2. Build: always builds image.
-3. Push: only on `main` pushes.
+2. Build and smoke-test the container on PRs and pushes to `main`.
+3. Publish the tested image to Docker Hub from `main` in service repositories.
+
+The local Compose file builds a development image with a host port. The
+Portainer Compose file pulls the published image and joins the bridge owned
+by the shared Caddy proxy.
